@@ -1,0 +1,46 @@
+- name: Tareas post-instalación y verificación
+  hosts: postgresql_cluster
+  become: yes
+  tasks:
+    - name: Crear base de datos de prueba
+      postgresql_db:
+        name: testdb
+        state: present
+        login_host: "{{ ansible_host }}"
+        login_port: 5432
+        login_user: "{{ postgres_user }}"
+        login_password: "{{ postgres_password }}"
+      run_once: true
+      delegate_to: "{{ groups['postgresql_cluster'][0] }}"
+
+    - name: Crear usuario de aplicación
+      postgresql_user:
+        name: appuser
+        password: apppassword
+        priv: "testdb:ALL"
+        state: present
+        login_host: "{{ ansible_host }}"
+        login_port: 5432
+        login_user: "{{ postgres_user }}"
+        login_password: "{{ postgres_password }}"
+      run_once: true
+      delegate_to: "{{ groups['postgresql_cluster'][0] }}"
+
+- name: Verificación final del cluster
+  hosts: haproxy_cluster
+  become: yes
+  tasks:
+    - name: Verificar conectividad PostgreSQL a través de HAProxy
+      postgresql_query:
+        db: testdb
+        login_host: "{{ virtual_ip }}"
+        login_port: 5000
+        login_user: appuser
+        login_password: apppassword
+        query: "SELECT version(), now(), inet_server_addr() as server_ip"
+      register: pg_test
+      run_once: true
+
+    - name: Mostrar resultado de conectividad
+      debug:
+        var: pg_test.query_result

@@ -1,0 +1,38 @@
+#!/bin/bash
+# Script de verificación personalizado para PostgreSQL con Patroni
+
+HOST="$1"
+PORT="$2"
+PATRONI_PORT="{{ patroni_port }}"
+
+if [ -z "$HOST" ] || [ -z "$PORT" ]; then
+    echo "Usage: $0 <host> <port>"
+    exit 1
+fi
+
+# Verificar si Patroni está respondiendo
+curl -f -s "http://${HOST}:${PATRONI_PORT}/health" > /dev/null 2>&1
+PATRONI_STATUS=$?
+
+if [ $PATRONI_STATUS -eq 0 ]; then
+    # Verificar si es el nodo primario
+    curl -f -s "http://${HOST}:${PATRONI_PORT}/primary" > /dev/null 2>&1
+    PRIMARY_STATUS=$?
+    
+    if [ $PRIMARY_STATUS -eq 0 ]; then
+        echo "PRIMARY"
+        exit 0
+    else
+        # Verificar si es una réplica saludable
+        curl -f -s "http://${HOST}:${PATRONI_PORT}/replica" > /dev/null 2>&1
+        REPLICA_STATUS=$?
+        
+        if [ $REPLICA_STATUS -eq 0 ]; then
+            echo "REPLICA"
+            exit 0
+        fi
+    fi
+fi
+
+echo "UNHEALTHY"
+exit 1

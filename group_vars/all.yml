@@ -1,0 +1,30 @@
+# Versiones de software
+etcd_version: "3.5.12"
+postgresql_version: "17"
+patroni_version: "3.2.2"
+
+# Configuración de red
+virtual_ip: "192.168.249.200"
+network_interface: "eth0"  # Ajustar según tu interfaz de red
+
+# Configuración PostgreSQL
+postgres_user: "postgres"
+postgres_password: "postgres123"
+replication_user: "replica"  
+replication_password: "replica123"
+
+# Configuración Patroni
+patroni_port: 8008
+patroni_api_user: "patroni"
+patroni_api_password: "patroni123"
+
+# Configuración etcd
+etcd_client_port: 2379
+etcd_peer_port: 2380
+
+# Configuración HAProxy
+haproxy_stats_user: "admin"
+haproxy_stats_password: "admin123"
+
+# Configuración Keepalived
+keepalived_auth_pass: "postgres_ha"

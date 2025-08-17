@@ -1,0 +1,83 @@
+- name: Crear directorio de configuración Patroni
+  file:
+    path: /etc/patroni
+    state: directory
+    owner: postgres
+    group: postgres
+    mode: '0755'
+
+- name: Configurar Patroni
+  template:
+    src: patroni.yml.j2
+    dest: /etc/patroni/patroni.yml
+    owner: postgres
+    group: postgres
+    mode: '0644'
+  notify: restart patroni
+
+- name: Crear archivo de servicio Patroni
+  template:
+    src: patroni.service.j2
+    dest: /etc/systemd/system/patroni.service
+  notify:
+    - reload systemd
+    - restart patroni
+
+- name: Crear directorio de callbacks Patroni
+  file:
+    path: /etc/patroni/callbacks
+    state: directory
+    owner: postgres
+    group: postgres
+    mode: '0755'
+
+- name: Crear script callback para notificaciones
+  template:
+    src: on_role_change.sh.j2
+    dest: /etc/patroni/callbacks/on_role_change.sh
+    owner: postgres
+    group: postgres
+    mode: '0755'
+
+- name: Verificar conectividad con etcd antes de iniciar Patroni
+  uri:
+    url: "http://{{ hostvars[groups['etcd_cluster'][0]]['ansible_host'] }}:{{ etcd_client_port }}/health"
+    method: GET
+  register: etcd_health_check
+  until: etcd_health_check.status == 200
+  retries: 30
+  delay: 10
+
+- name: Habilitar y iniciar Patroni
+  systemd:
+    name: patroni
+    enabled: yes
+    state: started
+    daemon_reload: yes
+
+- name: Esperar a que Patroni esté disponible
+  wait_for:
+    port: "{{ patroni_port }}"
+    host: "{{ ansible_host }}"
+    timeout: 60
+
+- name: Verificar estado de Patroni
+  uri:
+    url: "http://{{ ansible_host }}:{{ patroni_port }}/health"
+    method: GET
+  register: patroni_health
+  until: patroni_health.status == 200
+  retries: 10
+  delay: 5
+
+- name: Obtener información del cluster (solo en el primer nodo)
+  uri:
+    url: "http://{{ ansible_host }}:{{ patroni_port }}/cluster"
+    method: GET
+  register: cluster_info
+  when: inventory_hostname == groups['postgresql_cluster'][0]
+
+- name: Mostrar información del cluster
+  debug:
+    var: cluster_info.json
+  when: inventory_hostname == groups['postgresql_cluster'][0]

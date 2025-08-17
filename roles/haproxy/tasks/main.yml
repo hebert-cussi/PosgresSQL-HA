@@ -1,0 +1,84 @@
+- name: Instalar HAProxy
+  apt:
+    name:
+      - haproxy
+      - socat
+    state: present
+
+- name: Habilitar HAProxy
+  lineinfile:
+    path: /etc/default/haproxy
+    regexp: '^ENABLED='
+    line: 'ENABLED=1'
+    create: yes
+
+- name: Crear backup de configuración original
+  copy:
+    src: /etc/haproxy/haproxy.cfg
+    dest: /etc/haproxy/haproxy.cfg.original
+    remote_src: yes
+    backup: yes
+  ignore_errors: yes
+
+- name: Configurar HAProxy
+  template:
+    src: haproxy.cfg.j2
+    dest: /etc/haproxy/haproxy.cfg
+    backup: yes
+  notify: restart haproxy
+
+- name: Crear script de verificación de PostgreSQL
+  template:
+    src: pgsql_check.sh.j2
+    dest: /etc/haproxy/pgsql_check.sh
+    mode: '0755'
+
+- name: Crear directorio para logs de HAProxy
+  file:
+    path: /var/log/haproxy
+    state: directory
+    owner: haproxy
+    group: haproxy
+    mode: '0755'
+
+- name: Configurar rsyslog para HAProxy
+  blockinfile:
+    path: /etc/rsyslog.conf
+    block: |
+      # HAProxy log configuration
+      $ModLoad imudp
+      $UDPServerRun 514
+      $UDPServerAddress 127.0.0.1
+      local0.*    /var/log/haproxy/haproxy.log
+      & stop
+    marker: "# {mark} ANSIBLE MANAGED BLOCK - HAProxy"
+  notify: restart rsyslog
+
+- name: Habilitar y iniciar HAProxy
+  systemd:
+    name: haproxy
+    enabled: yes
+    state: started
+
+- name: Verificar estado de HAProxy
+  systemd:
+    name: haproxy
+  register: haproxy_status
+
+- name: Mostrar estado de HAProxy
+  debug:
+    msg: "HAProxy está {{ haproxy_status.status.ActiveState }}"
+
+- name: Verificar conectividad a estadísticas HAProxy
+  uri:
+    url: "http://{{ ansible_host }}:8080/stats"
+    method: GET
+    user: "{{ haproxy_stats_user }}"
+    password: "{{ haproxy_stats_password }}"
+    force_basic_auth: yes
+  register: haproxy_stats_check
+  ignore_errors: yes
+
+- name: Resultado verificación estadísticas
+  debug:
+    msg: "Estadísticas HAProxy: {{ 'Disponible' if haproxy_stats_check.status == 200 else 'No disponible' }}"

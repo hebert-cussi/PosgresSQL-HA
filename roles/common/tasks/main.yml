@@ -1,0 +1,81 @@
+- name: Crear usuario etcd
+  user:
+    name: etcd
+    system: yes
+    shell: /bin/false
+    home: /var/lib/etcd
+    createhome: yes
+
+- name: Crear directorios para etcd
+  file:
+    path: "{{ item }}"
+    state: directory
+    owner: etcd
+    group: etcd
+    mode: '0755'
+  loop:
+    - /etc/etcd
+    - /var/lib/etcd
+    - /opt/etcd
+
+- name: Descargar etcd
+  get_url:
+    url: "https://github.com/etcd-io/etcd/releases/download/v{{ etcd_version }}/etcd-v{{ etcd_version }}-linux-amd64.tar.gz"
+    dest: "/tmp/etcd-v{{ etcd_version }}-linux-amd64.tar.gz"
+    mode: '0644'
+
+- name: Extraer etcd
+  unarchive:
+    src: "/tmp/etcd-v{{ etcd_version }}-linux-amd64.tar.gz"
+    dest: /opt/etcd
+    remote_src: yes
+    owner: etcd
+    group: etcd
+    extra_opts: [--strip-components=1]
+
+- name: Crear enlaces simbólicos para etcd
+  file:
+    src: "/opt/etcd/{{ item }}"
+    dest: "/usr/local/bin/{{ item }}"
+    state: link
+  loop:
+    - etcd
+    - etcdctl
+
+- name: Configurar etcd
+  template:
+    src: etcd.conf.yml.j2
+    dest: /etc/etcd/etcd.conf.yml
+    owner: etcd
+    group: etcd
+    mode: '0644'
+  notify: restart etcd
+
+- name: Crear archivo de servicio etcd
+  template:
+    src: etcd.service.j2
+    dest: /etc/systemd/system/etcd.service
+  notify:
+    - reload systemd
+    - restart etcd
+
+- name: Habilitar y iniciar etcd
+  systemd:
+    name: etcd
+    enabled: yes
+    state: started
+    daemon_reload: yes
+
+- name: Esperar a que etcd esté disponible
+  wait_for:
+    port: "{{ etcd_client_port }}"
+    host: "{{ ansible_host }}"
+    timeout: 30
+
+- name: Verificar estado de etcd
+  command: etcdctl endpoint health
+  environment:
+    ETCDCTL_API: 3
+    ETCDCTL_ENDPOINTS: "http://{{ ansible_host }}:{{ etcd_client_port }}"
+  register: etcd_health
+  changed_when: false

@@ -1,0 +1,60 @@
+- name: Actualizar cache de paquetes
+  apt:
+    update_cache: yes
+    cache_valid_time: 3600
+
+- name: Instalar paquetes básicos
+  apt:
+    name:
+      - curl
+      - wget
+      - gnupg
+      - lsb-release
+      - ca-certificates
+      - software-properties-common
+      - python3
+      - python3-pip
+      - python3-psycopg2
+      - htop
+      - vim
+      - net-tools
+      - systemd-timesyncd
+    state: present
+
+- name: Configurar timezone
+  timezone:
+    name: America/La_Paz
+
+- name: Habilitar y configurar NTP
+  systemd:
+    name: systemd-timesyncd
+    enabled: yes
+    state: started
+
+- name: Configurar hosts file
+  blockinfile:
+    path: /etc/hosts
+    block: |
+      192.168.249.135 pg1
+      192.168.249.136 pg2
+      192.168.249.137 pg3
+      192.168.249.138 haproxy1
+      192.168.249.133 haproxy2
+      192.168.249.200 postgres-vip
+    marker: "# {mark} ANSIBLE MANAGED BLOCK - PostgreSQL HA"
+
+- name: Deshabilitar firewall (para desarrollo)
+  ufw:
+    state: disabled
+
+- name: Configurar límites del sistema
+  pam_limits:
+    domain: "*"
+    limit_type: "{{ item.type }}"
+    limit_item: "{{ item.item }}"
+    value: "{{ item.value }}"
+  loop:
+    - { type: "soft", item: "nofile", value: "65536" }
+    - { type: "hard", item: "nofile", value: "65536" }
+    - { type: "soft", item: "nproc", value: "32768" }
+    - { type: "hard", item: "nproc", value: "32768"}

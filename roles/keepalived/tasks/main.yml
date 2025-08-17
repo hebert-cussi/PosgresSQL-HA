@@ -1,0 +1,80 @@
+- name: Instalar keepalived
+  apt:
+    name: keepalived
+    state: present
+
+- name: Habilitar IP forwarding
+  sysctl:
+    name: net.ipv4.ip_forward
+    value: '1'
+    sysctl_set: yes
+    state: present
+    reload: yes
+
+- name: Habilitar nonlocal bind
+  sysctl:
+    name: net.ipv4.ip_nonlocal_bind
+    value: '1'
+    sysctl_set: yes
+    state: present
+    reload: yes
+
+- name: Crear script de verificación HAProxy
+  template:
+    src: check_haproxy.sh.j2
+    dest: /etc/keepalived/check_haproxy.sh
+    mode: '0755'
+
+- name: Configurar keepalived
+  template:
+    src: keepalived.conf.j2
+    dest: /etc/keepalived/keepalived.conf
+    backup: yes
+  notify: restart keepalived
+
+- name: Crear directorio de logs para keepalived
+  file:
+    path: /var/log/keepalived
+    state: directory
+    mode: '0755'
+
+- name: Configurar logrotate para keepalived
+  template:
+    src: keepalived.logrotate.j2
+    dest: /etc/logrotate.d/keepalived
+
+- name: Habilitar y iniciar keepalived
+  systemd:
+    name: keepalived
+    enabled: yes
+    state: started
+
+- name: Verificar estado de keepalived
+  systemd:
+    name: keepalived
+  register: keepalived_status
+
+- name: Mostrar estado de keepalived
+  debug:
+    msg: "Keepalived está {{ keepalived_status.status.ActiveState }}"
+
+- name: Verificar IP virtual (solo en el nodo MASTER)
+  shell: ip addr show | grep "{{ virtual_ip }}"
+  register: vip_check
+  ignore_errors: yes
+  when: keepalived_state == "MASTER"
+
+- name: Resultado verificación IP virtual
+  debug:
+    msg: "IP Virtual {{ virtual_ip }}: {{ 'Configurada' if vip_check.rc == 0 else 'No configurada' }}"
+  when: keepalived_state == "MASTER"
+
+- name: Crear scripts de notificación keepalived
+  template:
+    src: "{{ item }}.j2"
+    dest: "/etc/keepalived/{{ item }}"
+    mode: '0755'
+  loop:
+    - notify_master.sh
+    - notify_backup.sh
+    - notify_fault.sh

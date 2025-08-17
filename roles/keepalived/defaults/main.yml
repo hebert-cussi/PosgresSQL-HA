@@ -1,0 +1,8 @@
+keepalived_router_id_base: 51
+keepalived_advert_int: 1
+keepalived_auth_type: "PASS"
+
+keepalived_script_interval: 2
+keepalived_script_weight: 2
+keepalived_script_fall: 3
+keepalived_script_rise: 2

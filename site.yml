@@ -1,0 +1,42 @@
+---
+- name: Configuración inicial de todos los servidores
+  hosts: all
+  become: yes
+  roles:
+    - common
+
+- name: Instalación y configuración de etcd
+  hosts: etcd_cluster
+  become: yes
+  serial: 1
+  roles:
+    - etcd
+
+- name: Instalación y configuración de PostgreSQL con Patroni
+  hosts: postgresql_cluster
+  become: yes
+  serial: 1
+  roles:
+    - postgresql
+    - patroni
+
+- name: Instalación y configuración de HAProxy con Keepalived
+  hosts: haproxy_cluster
+  become: yes
+  roles:
+    - haproxy
+    - keepalived
+
+- name: Verificación del cluster
+  hosts: postgresql_cluster[0]
+  become: yes
+  tasks:
+    - name: Verificar estado del cluster Patroni
+      uri:
+        url: "http://{{ ansible_host }}:{{ patroni_port }}/cluster"
+        method: GET
+      register: cluster_status
+
+    - name: Mostrar estado del cluster
+      debug:
+        var: cluster_status.json

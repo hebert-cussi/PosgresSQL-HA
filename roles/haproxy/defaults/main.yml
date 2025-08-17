@@ -1,0 +1,14 @@
+haproxy_user: "haproxy"
+haproxy_group: "haproxy"
+haproxy_log_dir: "/var/log/haproxy"
+
+haproxy_timeouts:
+  connect: "5s"
+  client: "60s"
+  server: "60s"
+  check: "15s"
+
+haproxy_ports:
+  frontend_write: 5000
+  frontend_read: 5001
+  stats: 8080

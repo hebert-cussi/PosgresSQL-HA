@@ -1,0 +1,22 @@
+# roles/keepalived/templates/notify_master.sh.j2
+#!/bin/bash
+DATE=$(date '+%Y-%m-%d %H:%M:%S')
+echo "[$DATE] $(hostname) se convirtió en MASTER - IP Virtual: {{ virtual_ip }}" >> /var/log/keepalived/state_changes.log
+
+# Opcional: enviar notificación por email o webhook
+# mail -s "PostgreSQL HA - $(hostname) es ahora MASTER" admin@company.com < /dev/null
+
+---
+# roles/keepalived/templates/notify_backup.sh.j2  
+#!/bin/bash
+DATE=$(date '+%Y-%m-%d %H:%M:%S')
+echo "[$DATE] $(hostname) se convirtió en BACKUP" >> /var/log/keepalived/state_changes.log
+
+---
+# roles/keepalived/templates/notify_fault.sh.j2
+#!/bin/bash
+DATE=$(date '+%Y-%m-%d %H:%M:%S')
+echo "[$DATE] $(hostname) entró en estado FAULT" >> /var/log/keepalived/state_changes.log
+
+# Opcional: enviar alerta crítica
+# mail -s "CRITICAL: PostgreSQL HA - $(hostname) en FAULT" admin@company.com < /dev/null
